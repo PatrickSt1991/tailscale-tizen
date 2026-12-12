@@ -118,7 +118,7 @@ Then:
 
 ```sh
 make check-deps   # verify Tizen Studio, .NET workload, certs, sdb device, etc.
-make tailscaled   # cross-compiles tailscaled for ARMv7 into Tailscale/lib/
+make tailscaled   # cross-compiles tailscaled (arm64 + ARMv7) into Tailscale/lib/
 make build        # dotnet build → unsigned tpk
 make pack         # signs with the Samsung profile → Tailscale.signed.tpk
 make install      # sdb-installs onto $DEVICE

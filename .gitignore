@@ -11,6 +11,7 @@
 
 # Tailscale staged binaries (cross-compiled into lib/ at build time)
 /Tailscale/lib/tailscaled
+/Tailscale/lib/tailscaled-armv7
 /Tailscale/lib/tailscale
 
 # Signed packages

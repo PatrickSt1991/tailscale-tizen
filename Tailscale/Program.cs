@@ -1,4 +1,5 @@
 using System;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Linq;
 using System.Net;
@@ -588,18 +589,25 @@ namespace Tailscale
 
         private void StageBinaries()
         {
-            string installDir = Tizen.Applications.Application.Current.DirectoryInfo.Resource;
             string dataDir = Tizen.Applications.Application.Current.DirectoryInfo.Data;
             _stateDir = Path.Combine(dataDir, "state");
             Directory.CreateDirectory(_stateDir);
             _socket = Path.Combine(dataDir, "tailscaled.sock");
             _tailscaledExe = Path.Combine(dataDir, "tailscaled");
-            File.Copy(Path.GetFullPath(Path.Combine(installDir, "..", "lib", "tailscaled")), _tailscaledExe, overwrite: true);
-            chmod(_tailscaledExe, 0x1ED); // 0755
-            Diag("staged tailscaled to " + _tailscaledExe);
+            StageTailscaled("tailscaled");
 
             _forwardsConfigPath = Path.Combine(dataDir, "forwards.json");
             _forwarder = new Forwarder(SocksPort, _forwardsConfigPath, Diag);
+        }
+
+        private static string PackagedBinary(string name) => Path.GetFullPath(
+            Path.Combine(Tizen.Applications.Application.Current.DirectoryInfo.Resource, "..", "lib", name));
+
+        private void StageTailscaled(string name)
+        {
+            File.Copy(PackagedBinary(name), _tailscaledExe, overwrite: true);
+            chmod(_tailscaledExe, 0x1ED); // 0755
+            Diag("staged " + name + " to " + _tailscaledExe);
         }
 
         private void StartTailscaled()
@@ -619,7 +627,17 @@ namespace Tailscale
             psi.ArgumentList.Add("--socket=" + _socket);
             psi.ArgumentList.Add("--state=" + Path.Combine(_stateDir, "tailscaled.state"));
             psi.ArgumentList.Add("--verbose=1");
-            _tailscaledProc = Process.Start(psi);
+            try
+            {
+                _tailscaledProc = Process.Start(psi);
+            }
+            // ENOEXEC: the arm64 binary can't run on a 32-bit (armv7) TV.
+            catch (Win32Exception ex) when (ex.NativeErrorCode == 8 && File.Exists(PackagedBinary("tailscaled-armv7")))
+            {
+                Diag("tailscaled: " + ex.Message + " -- retrying with the ARMv7 build");
+                StageTailscaled("tailscaled-armv7");
+                _tailscaledProc = Process.Start(psi);
+            }
             _tailscaledProc.OutputDataReceived += (s, e) => { if (e.Data != null) Diag("tailscaled> " + e.Data); };
             _tailscaledProc.ErrorDataReceived += (s, e) => { if (e.Data != null) Diag("tailscaled> " + e.Data); };
             _tailscaledProc.BeginOutputReadLine();
