@@ -27,7 +27,8 @@ APP_VER   := 0.1.0
 TPK_BUILT := Tailscale/bin/Debug/net6.0-tizen8.0/$(APP_ID)-$(APP_VER).tpk
 TPK_OUT   := Tailscale.signed.tpk
 
-# Target CPU for the tailscaled binary. Default arm64 (aarch64) = Tizen 8 TVs.
+# Target CPU for the tailscaled binary. The default arm64 build also packages an
+# ARMv7 tailscaled, which the app falls back to on 32-bit TVs.
 # Overrides: `make build GOARCH=arm` (32-bit ARMv7 TVs), `GOARCH=amd64` (x86_64
 # TV emulator), `GOARCH=386` (32-bit x86 TV emulator).
 GOARCH ?= arm64
@@ -88,7 +89,7 @@ check-deps:
 help:
 	@echo "Targets:"
 	@echo "  check-deps  Verify Tizen Studio, .NET workload, certs, etc. are in place"
-	@echo "  tailscaled  Cross-compile tailscaled (ARMv7) into Tailscale/lib/"
+	@echo "  tailscaled  Cross-compile tailscaled (arm64 + ARMv7) into Tailscale/lib/"
 	@echo "  build       dotnet build (produces an unsigned tpk)"
 	@echo "  pack        Re-sign the tpk with SIGN_PROFILE → $(TPK_OUT)"
 	@echo "  install     sdb-install $(TPK_OUT) on DEVICE"
@@ -101,6 +102,9 @@ help:
 	@echo "  DEVICE=$(DEVICE)"
 
 tailscaled: Tailscale/lib/tailscaled
+ifeq ($(GOARCH),arm64)
+tailscaled: Tailscale/lib/tailscaled-armv7
+endif
 
 # Cross-compile tailscaled at the version pinned in go.mod. `go build` from
 # this module fetches the source via the public proxy and writes the binary
@@ -109,6 +113,11 @@ Tailscale/lib/tailscaled: go.mod
 	mkdir -p Tailscale/lib
 	$(GO_ENV) go build -trimpath -ldflags='-s -w' \
 	  -o $(CURDIR)/Tailscale/lib/tailscaled tailscale.com/cmd/tailscaled
+
+Tailscale/lib/tailscaled-armv7: go.mod
+	mkdir -p Tailscale/lib
+	CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=7 go build -trimpath -ldflags='-s -w' \
+	  -o $(CURDIR)/Tailscale/lib/tailscaled-armv7 tailscale.com/cmd/tailscaled
 
 build: tailscaled
 	cd Tailscale && $(DOTNET) build
@@ -155,4 +164,4 @@ uninstall:
 	$(SDB) uninstall $(APP_ID)
 
 clean:
-	rm -rf Tailscale/bin Tailscale/obj Tailscale/lib/tailscaled $(TPK_OUT)
+	rm -rf Tailscale/bin Tailscale/obj Tailscale/lib/tailscaled Tailscale/lib/tailscaled-armv7 $(TPK_OUT)

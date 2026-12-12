@@ -17,6 +17,10 @@
       <CopyToOutputDirectory>Never</CopyToOutputDirectory>
       <TizenIncludeInPackage>true</TizenIncludeInPackage>
     </Content>
+    <Content Include="lib\tailscaled-armv7" Condition="Exists('lib\tailscaled-armv7')">
+      <CopyToOutputDirectory>Never</CopyToOutputDirectory>
+      <TizenIncludeInPackage>true</TizenIncludeInPackage>
+    </Content>
     <Content Include="lib\tailscale">
       <CopyToOutputDirectory>Never</CopyToOutputDirectory>
       <TizenIncludeInPackage>true</TizenIncludeInPackage>
